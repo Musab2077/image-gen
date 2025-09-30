@@ -1,34 +1,42 @@
-from openai import OpenAI
+import requests
+import uuid
 from dotenv import load_dotenv
-import cv2
 import os
-import io
 
-load_dotenv()
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
+RUNWARE_API_KEY=os.getenv("RUNWARE_API_KEY")
 
-client = OpenAI(api_key=OPENAI_API_KEY)
+BASE_URL = "https://api.runware.ai/v1/tasks"   # check docs for latest endpoint
 
-def load_image_as_file(path: str):
-    img = cv2.imread(path)
-    success, buffer = cv2.imencode(".png", img)
-    if not success:
-        raise ValueError("Could not encode image")
-    # Wrap as a file-like object with proper name
-    return ("image.png", io.BytesIO(buffer.tobytes()), "image/png")
+# Unique task id
+task_id = str(uuid.uuid4())
 
-# prepare image as file
-image_file = load_image_as_file("data/test.png")
+# Prepare payload for image → image
+payload = {
+    "taskType": "imageInference",
+    "taskUUID": task_id,
+    "positivePrompt": "make the man superman",
+    "seedImage": "https://images.pexels.com/photos/2379004/pexels-photo-2379004.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=1", 
+    "model": "runware:101@1",  # Example: Stable Diffusion model, replace with desired model id
+    "width": 1024,
+    "height": 1024,
+    "strength": 0.7,           # how much to follow seed image
+    "numberResults": 1,
+    "outputType": "URL",
+    "outputFormat": "png"
+}
 
-# call edit
-result = client.images.edit(
-    model="gpt-image-1",
-    image=image_file,  # 👈 tuple (filename, fileobj, mimetype)
-    prompt="make the man superman",
-    size="1024x1024"   # must be a string, not shape
-)
+headers = {
+    "Authorization": f"Bearer 7xnSMKZkBf37hdhRD8sw6wlNfiMoP4IS",
+    "Content-Type": "application/json"
+}
 
-image_url = result.data[0].url
-print("✅ Edited image URL:", image_url)
+# Send request
+response = requests.post(BASE_URL, json=[payload], headers=headers)
 
-print("✔️ data result", result.data[0])
+if response.status_code == 200:
+    data = response.json()
+    print("✅ Success!")
+    print(data)
+    # Typically you'll find image URLs in data['results'][0]['imageURL'] or similar
+else:
+    print("❌ Error:", response.status_code, response.text)
